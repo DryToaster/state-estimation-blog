@@ -9,8 +9,9 @@ $if(description)$<meta name="description" content="$description$">$endif$
 $if(description)$<meta property="og:description" content="$description$">$endif$
 <link rel="stylesheet" href="style.css">
 <script>
-  window.MathJax = { tex: { tags: "none" }, chtml: { displayOverflow: "scroll" }, options: { enableMenu: false } };
+  window.MathJax = { tex: { tags: "all" }, chtml: { displayOverflow: "scroll" }, options: { enableMenu: false } };
 </script>
+<script>addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml-full.js"></script>
 </head>
 <body>

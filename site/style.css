@@ -119,6 +119,8 @@ footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--grid);
   @page { size: letter; margin: 18mm 16mm; }
   body { padding: 0; font-size: 11pt; }
   p:has(> img), main > table { width: auto; max-width: 100%; margin: 1.2rem 0; transform: none; }
+  main > table { display: table; width: 100%; overflow: visible; font-size: 8pt; }
+  th, td { min-width: 0; padding: 0.3rem 0.4rem; }
   p:has(> img), tr, mjx-container[display="true"] { break-inside: avoid; }
   h2, h3, h4 { break-after: avoid; }
   h2 { break-before: auto; }
