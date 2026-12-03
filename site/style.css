@@ -128,3 +128,9 @@ footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--grid);
   .toc { display: block; }
   .toc details > *:not(summary) { display: block; }
 }
+
+/* collapsible notation table and appendix inside the post */
+main details { border: 1px solid var(--grid); border-radius: 6px; padding: 0.6rem 1rem; background: var(--band-2); margin: 1.4rem 0; }
+main details summary { cursor: pointer; font: 600 0.95rem/1.5 system-ui, sans-serif; color: var(--ink-2); }
+main details summary strong { font-weight: 600; }
+main details[open] summary { margin-bottom: 0.6rem; }

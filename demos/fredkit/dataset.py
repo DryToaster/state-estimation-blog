@@ -154,7 +154,7 @@ class Sequence:
         for k in np.linspace(len(frames) * 0.2, len(frames) * 0.9, n_frames).astype(int):
             f_t, f_path = frames[k]
             img = cv2.imread(str(f_path)).astype(int)
-            if bg is None:  # background colour = most common pixel value
+            if bg is None:  # background color = most common pixel value
                 vals, counts = np.unique(img.reshape(-1, 3), axis=0, return_counts=True)
                 bg = vals[counts.argmax()]
             mask = np.abs(img - bg).sum(2) > 30

@@ -41,10 +41,10 @@ Here's where the post is headed:
 4. **Section 4** walks through three recent papers, ordered by how many pixels the drone covers.
    - **EventPro** ([Chen, Xu et al.](https://arxiv.org/abs/2511.13100)) measures each propeller's speed up close.
    - **The rotation-informed Kalman filter** ([S.M., Habibiroudkenar et al.](https://arxiv.org/abs/2603.01997)) uses a single propeller speed to forecast a drone's motion.
-   - **EventRadar** ([Zhou et al.](https://arxiv.org/abs/2606.11285)) finds drones a kilometre away.
+   - **EventRadar** ([Zhou et al.](https://arxiv.org/abs/2606.11285)) finds drones a kilometer away.
 5. **Section 5** pulls them together into one system.
 
-The figures use real recordings from **FRED**, the Florence RGB-Event Drone dataset ([Magrini et al.](https://arxiv.org/abs/2506.05163)), which pairs a 30 fps RGB camera with an event camera on the same drones.
+The real-data figures come from one recording of a small quadcopter in **FRED**, a public dataset that pairs a 30 fps RGB camera with an event camera ([Magrini et al.](https://arxiv.org/abs/2506.05163)).
 
 <details>
 <summary><strong>Notation used in this post</strong> (click to expand)</summary>
@@ -69,10 +69,10 @@ The figures use real recordings from **FRED**, the Florence RGB-Event Drone data
 
 Supposing you take my word that passive visual sensing is the ideal modality for drone detection and tracking, I’ll now introduce you to a sensor class that you probably didn’t think about when I first posed the problem: event-based vision sensors (EBS), also known as neuromorphic cameras. In my opinion that second name is a terrible misnomer. "Neuromorphic" suggests the camera computes something brain-like. In fact each pixel is a fixed analog circuit that reports when its brightness changes, as the next subsection shows. The only resemblance to biology is a loose analogy with the retina's change-sensitive cells, plus the fact that its output, a sparse stream of asynchronous "spikes", happens to suit spiking neural networks.
 
-Before getting into how it works, compare what each kind of camera records. Below is the same moment from FRED, the dataset used for this post's demos. Try to find the drone in the RGB frame on the left, then look at the events on the right.
+Before getting into how it works, compare what each kind of camera records. Below is the same moment seen by both. Try to find the drone in the RGB frame on the left, then look at the events on the right.
 
 ![RGB vs events at the same instant, FRED sequence 188](figures/rgb_vs_events_188.png)
-*The same instant in RGB and in a 10 ms slice of events (FRED seq 188). The airframe barely registers in the events; the four spinning rotors light up.*
+*The same instant in RGB and in a 10 ms slice of events (a DJI Tello EDU, FRED sequence 188). The airframe barely registers in the events; the four spinning rotors light up.*
 
 ### From integrating light to reporting change
 
@@ -94,7 +94,7 @@ An event-based vision sensor (EBS, also DVS for *dynamic vision sensor*) keeps t
 2. **A differencing circuit** that remembers the log intensity at the moment the pixel last fired and tracks how far the current value has drifted from it.
 3. **Two comparators** that trip when that drift exceeds a positive (ON) or negative (OFF) threshold. When one trips, the pixel emits an *event* and resets its reference to the current level.
 
-Pixels that see no change say nothing. Pixels that fire request the shared output bus through an arbiter, an asynchronous scheme called *address-event representation* (AER). The readout stamps each event with a microsecond timestamp and packs the stream into a compact binary format. FRED's recordings, for example, use Prophesee's EVT 3.0, which encodes the time and row once and then sends vectors of events from neighbouring pixels. Bandwidth now scales with *how much the scene changes*, not with resolution × frame rate.
+Pixels that see no change say nothing. Pixels that fire request the shared output bus through an arbiter, an asynchronous scheme called *address-event representation* (AER). The readout stamps each event with a microsecond timestamp and packs the stream into a compact binary format. Bandwidth now scales with *how much the scene changes*, not with resolution × frame rate.
 
 ### The output, mathematically
 
@@ -117,25 +117,13 @@ ordered by time. Each event says *where*, *when*, and *which direction*. That's 
 - After firing, a pixel ignores input for a short *refractory period*. Even a fast edge produces a burst of a few events, not an infinite stream.
 - Real streams contain noise: background-activity events (worse in low light), "hot" pixels that fire constantly, and flicker from artificial lighting. Every paper below spends real effort filtering this out.
 
-### What's on the market
+### A representative sensor
 
-Specs from manufacturer documentation. Read the caveats under the table before comparing columns.
+The industry-leading sensor, and the one used by all three papers' cameras, is the Sony/Prophesee IMX636 ([product brief](https://prophesee.ai/wp-content/uploads/2024/05/IMX636-Product-Brief-2024-v3.0.pdf)).
 
-| Sensor (example kit) | Resolution | Pixel pitch | Dynamic range | Pixel latency | Timestamp resolution | Notes |
-|---|---|---|---|---|---|---|
-| **Sony/Prophesee IMX636** (EVK4 HD) | 1280 × 720 | 4.86 µm | >86 dB (5 lux–10 klux); >120 dB (80 mlux–100 klux) | <100 µs at 1000 lux; <1 ms at 5 lux | 1 µs | Nominal contrast threshold 25%. **Used by FRED, EventPro and EventRadar.** |
-| **Prophesee GenX320** | 320 × 320 | 6.3 µm | >120 dB (newer briefs: >140 dB) | <150 µs at 1000 lux; <1 ms at 5 lux | 1 µs | Ultra-low power (~3 mW typical), aimed at embedded devices |
-| **iniVation DVXplorer** | 640 × 480 | 9 µm | ~90–110 dB (depends on test conditions) | <1 ms typical | — | Up to 165 Mev/s |
-| **iniVation DAVIS346** | 346 × 260 | 18.5 µm | ~120 dB (events); 55 dB (its frame output) | <1 ms typical | 1 µs | Also outputs conventional frames from the same pixels; up to 12 Mev/s |
-| *Typical frame camera* | — | — | ~60 dB | one frame period + exposure | one frame period (e.g. 33 ms at 30 fps) | for reference |
-
-How to read these numbers:
-
-- **"Dynamic range" for an event camera means something different.** It's the range of *illumination levels* over which the pixel still detects contrast changes, not the signal-to-noise ratio of a single image. That's why Prophesee gives two ranges with lux limits, and why the figure rises when the low end is pushed into near-darkness, where noise dominates.
-- **Latency depends on illumination.** The photoreceptor is slower in the dark, so the IMX636 goes from about 100 µs at 1000 lux to about 1 ms at 5 lux.
-- **Latency and timestamp resolution are different things.** The clock is 1 µs, but the pixel itself takes ~0.1–1 ms to respond. Timing *between* events at the same pixel is still very precise, and that's what the rest of this post relies on.
-
-Sources: [IMX636 product brief](https://prophesee.ai/wp-content/uploads/2024/05/IMX636-Product-Brief-2024-v3.0.pdf), [EVK4 HD manual](https://prophesee.ai/wp-content/uploads/2023/01/EVK4-HD-Prophesee-Evaluation-Kit-Camera-Manual-1.1.pdf), [GenX320 brief](https://prophesee.ai/wp-content/uploads/2025/01/GENX320-Product-Brief-2025-DICE-OK.pdf), [iniVation DAVIS346 docs](https://docs.inivation.com/hardware/current-products/davis346.html), [iniVation DVXplorer guide](https://docs.inivation.com/_static/hardware_guides/dvxplorer.pdf).
+- **Resolution and pixels:** 1280 × 720 pixels with a 4.86 µm pitch, and a nominal contrast threshold of 25%.
+- **Dynamic range:** over 120 dB, against roughly 60 dB for a typical frame camera. For an event camera, this means the range of light levels over which it still detects changes.
+- **Timing:** events are timestamped to 1 µs. The pixel itself takes longer to respond: under 100 µs at 1000 lux, rising to about 1 ms in dim light. Even so, the time *between* events at the same pixel is measured very precisely, and the rest of this post relies on that.
 
 <!-- FIG: figures/pixel_model.svg (log photoreceptor → differencing → comparators → AER). -->
 
@@ -151,7 +139,7 @@ $$
 n_{\text{px}} \;\approx\; \frac{D\, f}{R\, p}
 $$
 
-pixels across. Take a 35 cm quadcopter, an 8 mm lens and the IMX636's 4.86 µm pixels: that's $n_{\text{px}} \approx 576 / R$ pixels with $R$ in metres. So about 6 px at 100 m, and less than one pixel at 600 m. Even a 50 mm lens only gives ~4 px at 1 km. A learned detector has almost no appearance to work with at that size, and a 4 px dark blob looks the same whether it's a drone, a bird or a speck of dust on the lens. In FRED, the dataset used for this post's demos, the median drone is only **~37 px** across (√(w·h) over all 694k boxes).
+pixels across. Take a 35 cm quadcopter, an 8 mm lens and the IMX636's 4.86 µm pixels: that's $n_{\text{px}} \approx 576 / R$ pixels with $R$ in meters. So about 6 px at 100 m, and less than one pixel at 600 m. Even a 50 mm lens only gives ~4 px at 1 km. A learned detector has almost no appearance to work with at that size, and a 4 px dark blob looks the same whether it's a drone, a bird or a speck of dust on the lens. Even in FRED's fairly close-range recordings, the median drone is only **~37 px** across.
 
 **It's low-contrast, and the lighting is often hostile.** Drones are often seen against a bright sky (so they're backlit and dark), against cluttered treelines, or at dusk. A 60 dB frame camera has to pick an exposure: expose for the sky and the drone is a silhouette with no internal detail; expose for the drone and the sky clips. In low light the camera lengthens $T_{\text{exp}}$, which makes the next problem worse.
 
@@ -163,7 +151,7 @@ $$
 
 pixels, where $\mathbf{u}$ is the image velocity in px/s. Take the same quadcopter crossing at 15 m/s at 100 m through the 8 mm lens: it moves about 250 px/s on the sensor. With a 10 ms exposure that's 2.5 px of blur on a 6 px target. At dusk, with a 33 ms exposure, the blur (≈8 px) is *larger than the drone*. The signal is spread across more pixels, and the peak contrast that a detector depends on drops accordingly.
 
-**It changes direction between frames.** At 30 fps, a manoeuvring drone has 33 ms between observations to do something unexpected. The tracker's latency is at least a frame period plus the exposure, before any processing.
+**It changes direction between frames.** At 30 fps, a maneuvering drone has 33 ms between observations to do something unexpected. The tracker's latency is at least a frame period plus the exposure, before any processing.
 
 **The camera wastes almost all its bandwidth.** Of the ~$28 \times 10^6$ pixel values per second that a 30 fps 720p stream produces, the drone accounts for a few hundred per frame. Everything else is sky.
 
@@ -174,7 +162,7 @@ The event camera changes each of these trade-offs:
 - **The log response handles backlighting and dusk** far better than a fixed exposure can.
 - **Even a hovering drone keeps firing.** Its body may sit still, but its propellers never stop. That leads to section 3.
 
-It isn't free. A camera that only sees change goes blind to anything stationary relative to it. It's flooded with events when the *camera* moves (section 4.3). It gets noisy in very low light. And it gives no colour or texture for a classifier to use. The papers below are largely about turning those weaknesses into features.
+It isn't free. A camera that only sees change goes blind to anything stationary relative to it. It's flooded with events when the *camera* moves (section 4.3). It gets noisy in very low light. And it gives no color or texture for a classifier to use. The papers below are largely about turning those weaknesses into features.
 
 <!-- HERO / comparison: media/hero_rgb_vs_events.mp4 can be referenced again here with a caption pointing out blur and dynamic range. -->
 
@@ -214,13 +202,13 @@ $$
 
 with $\kappa_f, \kappa_\tau$ set by the propeller and the air density. In a hover, the total thrust balances the weight, $\sum_i \kappa_f \omega_i^2 = mg$. Rotor speed is the only way the flight controller can apply force. So whenever the rotors leave their hover speeds, the controller is commanding a net force: to accelerate, or to cancel an outside push such as a wind gust and hold position. So propeller speed is not just a fingerprint: it's a direct, slightly early readout of the forces about to act on the vehicle. The three papers below use it at increasing levels of detail.
 
-***Note: It isn't a unique signature.*** *Bird wingbeats are mostly well below 30 Hz, but many insects beat their wings at 100–600 Hz, right in the propeller band (FRED even includes insects as distractors). Frequency alone doesn't settle it; it must be combined with spatial context.*
+***Note: It isn't a unique signature.*** *Bird wingbeats are mostly well below 30 Hz, but many insects beat their wings at 100–600 Hz, right in the propeller band. Frequency alone doesn't settle it; it must be combined with spatial context.*
 
 ![Simulated rotor pixel: events vs 30 fps frames](figures/aliasing_sim.png)
 *Simulated: one pixel under a 2-blade propeller at 6,000 RPM. The event camera reports every blade passage (top). A 30 fps camera either aliases it to a fake 10 Hz wobble or averages it away (bottom). Intensity is on a relative scale where the sky is 1. The blade is darker than the sky but not black, so each dip bottoms out around 0.4, not 0. Each dip is one blade covering the pixel, and dips start one blade-pass period apart (section 4.2 uses this).*
 
-![Real rotor pixels: event raster and spectrum, FRED sequence 188](figures/rotor_spectrum_188.png)
-*The same thing on real data (FRED seq 188, a DJI Tello EDU). Top: 16 rotor pixels fire a burst of OFF then ON events at every blade passage, roughly every 1.8 ms. Bottom: averaged over 1,891 propeller pixels, the spectrum has sharp blade-pass peaks near 510 and 570 Hz (two, because the rotors aren't all at the same speed; see section 4.1) plus their harmonics. The shaded band is everything a 30 fps camera can represent.*
+![Real rotor pixels: event raster and spectrum](figures/rotor_spectrum_188.png)
+*The same thing on real data (the same drone). Top: 16 rotor pixels fire a burst of OFF then ON events at every blade passage, roughly every 1.8 ms. Bottom: averaged over 1,891 propeller pixels, the spectrum has sharp blade-pass peaks near 510 and 570 Hz (two, because the rotors aren't all at the same speed; see section 4.1) plus their harmonics. The shaded band is everything a 30 fps camera can represent.*
 <!-- FIG: figures/rotor_freq_heatmap.png + VIDEO: media/rotor_clock.mp4 (Demo 2). -->
 
 ## 4. Range and Event Generation
@@ -243,12 +231,12 @@ Now apply this to a propeller at increasing range $R$. Two things scale with ran
 - **Per-pixel contrast collapses once the blade is smaller than a pixel.** Then the blade covers only a fraction $a < 1$ of the pixel's footprint. If the blade has relative contrast $c$ against the background, the pixel sees a change of only $\Delta L \approx \ln(1 + a\,c)$ instead of $\ln(1 + c)$. With the IMX636's 25% threshold, a dark blade must cover something like a third to a half of the pixel before it reliably fires at all. (This is a back-of-the-envelope estimate, ignoring optics blur and atmospheric turbulence, which only make it worse.)
 - **The blade-pass frequency doesn't depend on $R$ at all.** It's set by the motor, not by the optics.
 
-So as range grows, the propeller signal doesn't change *frequency*. It loses *spatial support* and *signal-to-noise ratio*. What matters is how many pixels the drone covers, not the distance in metres. A larger drone or a longer lens covers more pixels at the same range. So the three regimes below are defined by size on the sensor, and each paper sits in one. The range column only gives the distances each paper actually tested, for its own drones and lens.
+So as range grows, the propeller signal doesn't change *frequency*. It loses *spatial support* and *signal-to-noise ratio*. What matters is how many pixels the drone covers, not the distance in meters. A larger drone or a longer lens covers more pixels at the same range. So the three regimes below are defined by size on the sensor, and each paper sits in one. The range column only gives the distances each paper actually tested, for its own drones and lens.
 
 | Regime | Drone on sensor | Rotor on sensor | What the events look like | What you can measure | Paper | Range tested |
 |---|---|---|---|---|---|---|
 | Near | ≳ 100 px | blades resolved (tens of px) | blade edges sweeping in visible arcs | angular velocity of **each** propeller | EventPro | up to 60 m |
-| Mid | ~10–100 px (FRED median ~37 px) | a few px; blades not resolved | flickering blobs | one dominant **period per drone** | Rotation-informed KF | FRED's recordings |
+| Mid | ~10–100 px | a few px; blades not resolved | flickering blobs | one dominant **period per drone** | Rotation-informed KF | FRED dataset |
 | Far | ≲ 10 px | sub-pixel | a weak, sparse, drifting pulse train | "is there a propeller frequency here?" plus a frequency estimate | EventRadar | 0.7–1.5 km (long lens) |
 
 ![Pixels across the drone and one rotor vs range](figures/range_regimes.png)
@@ -260,9 +248,9 @@ So as range grows, the propeller signal doesn't change *frequency*. It loses *sp
 
 #### Count Every Rotation: measuring each propeller's speed
 
-1. *Filter and segment.* Events in a short window are binned into coarse spatial cells (e.g. 5 × 5 px). Two maps are built: event count and fraction of ON events. A spinning blade produces many events with roughly balanced polarity. Background noise is sparse and tends to be one-sided. Cells failing either test are discarded. The surviving events are clustered with K-means, with $K$ equal to the number of propellers. The cluster centroids give the rotor centres.
+1. *Filter and segment.* Events in a short window are binned into coarse spatial cells (e.g. 5 × 5 px). Two maps are built: event count and fraction of ON events. A spinning blade produces many events with roughly balanced polarity. Background noise is sparse and tends to be one-sided. Cells failing either test are discarded. The surviving events are clustered with K-means, with $K$ equal to the number of propellers. The cluster centroids give the rotor centers.
 
-2. *Contrast maximization with a rotational warp.* Put the origin at a rotor centre. If the propeller spins at angular velocity $\omega$, an event at $(\mathbf{x}_k, t_k)$ was produced by a blade edge that, at a reference time $t_{\text{ref}}$, sat at
+2. *Contrast maximization with a rotational warp.* Put the origin at a rotor center. If the propeller spins at angular velocity $\omega$, an event at $(\mathbf{x}_k, t_k)$ was produced by a blade edge that, at a reference time $t_{\text{ref}}$, sat at
 
    $$
    \mathbf{x}'_k \;=\; \mathbf{R}\!\left(-\,\omega\,(t_k - t_{\text{ref}})\right)\mathbf{x}_k,
@@ -293,7 +281,7 @@ T &= \kappa_f \sum_i \omega_i^2, &
 \end{aligned}
 $$
 
-with arm length $\ell$; the signs depend on convention. Each basic manoeuvre therefore leaves its own pattern across the rotors: all rotors up to climb, one side up for a roll, diagonal pairs split for a yaw. EventPro uses this in two stages:
+with arm length $\ell$; the signs depend on convention. Each basic maneuver therefore leaves its own pattern across the rotors: all rotors up to climb, one side up for a roll, diagonal pairs split for a yaw. EventPro uses this in two stages:
 
 - **Infer the command.** Over a short window, each rotor's $\omega_i^2(t)$ is low-pass filtered and summarized by five features: mean, standard deviation, dominant frequency, spectral energy and spectral entropy. An SVM classifies the window as hover, yaw, roll, pitch, climb or descend. That's deliberately lightweight: it avoids identifying $\kappa_f$ and $\kappa_\tau$ for an unknown airframe.
 - **Use the command as a motion prior.** An LSTM encoder–decoder takes the one-hot command $\mathbf{u}_t$, the rotor speeds $\omega^{1:N_p}_t$ and the past trajectory $X_{1:t}$, and predicts the next positions. An extended Kalman filter uses that prediction as its *process model* and the drone's GPS as its *measurement*:
@@ -305,8 +293,8 @@ $$
 
 The idea is that the propellers show what the controller *just decided*, before the position measurement can register the change.
 
-![Per-rotor blade-pass frequency over 20 s, FRED sequence 188](figures/rotor_speeds_188.png)
-*The motor-mixing physics, measured from a FRED camera rather than a lab rig. Each quadrant of the drone's box holds one rotor; its blade-pass frequency comes from the same per-pixel spectrum as in section 3, in sliding 200 ms windows. The diagonal pairs (same colour) move together and swap order at ~35 s and ~40 s, the pattern of a yaw. Around 37 s all four rise together, the pattern of a climb. This uses per-pixel frequency, not EventPro's contrast-maximization warp, but it shows that the per-rotor signal EventPro builds on is there in FRED's footage.*
+![Per-rotor blade-pass frequency over 20 s](figures/rotor_speeds_188.png)
+*The motor-mixing physics, measured from a fixed ground camera rather than a lab rig. Each quadrant of the drone's box holds one rotor; its blade-pass frequency comes from the same per-pixel spectrum as in section 3, in sliding 200 ms windows. The diagonal pairs (same color) move together and swap order at ~35 s and ~40 s, the pattern of a yaw. Around 37 s all four rise together, the pattern of a climb. This uses per-pixel frequency, not EventPro's contrast-maximization warp, but it shows the per-rotor signal EventPro builds on is there even at a few tens of pixels.*
 
 #### Reported results
 
@@ -319,8 +307,8 @@ The idea is that the propellers show what the controller *just decided*, before 
 
 - **Range and view angle are hard limits.** Accuracy degrades with distance (tested to 60 m) and once the view angle is past ~40°. The method needs blades you can actually see.
 - **The tracking stage is cooperative.** It fuses the *drone's own GPS*, which is fine for landing assistance but not available against a hostile drone.
-- **The command classifier is small-scale.** It was trained on 200 samples per manoeuvre for one airframe.
-- **It mostly won't transfer to FRED.** FRED's median drone is ~37 px across, so blades are rarely resolved. The per-rotor frequencies in the figure above are as close as FRED gets.
+- **The command classifier is small-scale.** It was trained on 200 samples per maneuver for one airframe.
+- **It needs resolved blades.** At a few tens of pixels per drone the warp has no blade edges to sharpen; per-pixel frequency, as in the figure above, is the fallback.
   <!-- DEMO (not built yet): use the closest FRED sequences to show where the CMax warp still works and where it fails. -->
 
 
@@ -328,7 +316,7 @@ The idea is that the propellers show what the controller *just decided*, before 
 
 ### 4.2 Mid: Rotation-informed KF
 
-At FRED's distances the blades merge into a few flickering pixels per rotor. You can't warp individual blades any more, but every rotor pixel still blinks at the blade-pass period. [S.M., Habibiroudkenar et al.](https://arxiv.org/abs/2603.01997) take that single number and use it where a Kalman filter is weakest: deciding how much to trust its own motion model.
+At a few tens of pixels per drone, the blades merge into a few flickering pixels per rotor. You can't warp individual blades any more, but every rotor pixel still blinks at the blade-pass period. [S.M., Habibiroudkenar et al.](https://arxiv.org/abs/2603.01997) take that single number and use it where a Kalman filter is weakest: deciding how much to trust its own motion model.
 
 #### The baseline filter
 
@@ -342,7 +330,7 @@ P_{k|k-1} = F P_{k-1|k-1} F^\top + Q_k .
 \end{gathered}
 $$
 
-Each new measurement $\mathbf{z}_k$ (here box centre and finite-difference velocity, so $H = I_4$) corrects the prediction:
+Each new measurement $\mathbf{z}_k$ (here box center and finite-difference velocity, so $H = I_4$) corrects the prediction:
 
 $$
 \begin{gathered}
@@ -365,7 +353,7 @@ $$
 The scalar $\sigma_a^2$ is the acceleration variance: our uncertainty in the drone's acceleration. The matrix $G$ determines how that uncertainty spreads into the predicted position (through $\tfrac{1}{2}\Delta t^2$) and velocity (through $\Delta t$) over each time step. That's why $Q$ is a $4 \times 4$ matrix and not a scalar. Adapting $Q$ in practice means scaling $\sigma_a^2$. A fixed $Q$ forces a compromise:
 
 - **Small $Q$** gives a small Kalman gain and a smooth velocity estimate. The filter is great in a steady cruise but slow to notice a turn.
-- **Large $Q$** gives a large gain. The filter follows every manoeuvre quickly but passes measurement noise straight into the velocity estimate, and therefore into the forecast.
+- **Large $Q$** gives a large gain. The filter follows every maneuver quickly but passes measurement noise straight into the velocity estimate, and therefore into the forecast.
 
 Classical adaptive filters (innovation-based $Q$ estimation, interacting-multiple-model filters) choose between these regimes by watching the residuals, which means they react only *after* the drone has already deviated. Propeller speed is a cue *from outside the filter* that arrives *earlier*. Thrust is proportional to $\omega^2$ and acceleration follows thrust immediately. Position only shows the change two integrations later.
 
@@ -385,8 +373,8 @@ $$
 
 **Which interval does the peak measure?** Go back to the square wave in section 3's simulated figure. Each dip is one blade covering the pixel: the OFF event marks its start and the ON event its end. So the **width** of a dip, OFF → next ON, is how long a blade covers the pixel. The **spacing** between the starts of consecutive dips (OFF → next OFF, or equivalently ON → next ON) is the blade-pass period. Step 2, read literally, records the dip width, not the period. On real data the two are very different:
 
-![Rotor period histogram on a FRED drone](figures/rotor_clock_188.png)
-*The period histogram on a real FRED drone (seq 188, a DJI Tello EDU, 100 ms window). The OFF → next ON gap (the dip width) peaks at 0.15 ms, which is how long a blade covers a pixel, not a rotation; taken as a period it would mean an impossible ~200,000 RPM. Measured ON → next ON at the same pixel (the dip spacing), the propeller pixels cluster at 1.65–1.75 ms and ~1.9 ms, one cluster per diagonal rotor pair (section 4.1). That's 510–600 Hz blade-pass, or roughly 15,000–18,000 RPM for 2-blade props.*
+![Rotor period histogram on a real drone](figures/rotor_clock_188.png)
+*The period histogram on the same real drone (100 ms window). The OFF → next ON gap (the dip width) peaks at 0.15 ms, which is how long a blade covers a pixel, not a rotation; taken as a period it would mean an impossible ~200,000 RPM. Measured ON → next ON at the same pixel (the dip spacing), the propeller pixels cluster at 1.65–1.75 ms and ~1.9 ms, one cluster per diagonal rotor pair (section 4.1). That's 510–600 Hz blade-pass, or roughly 15,000–18,000 RPM for 2-blade props.*
 
 For absolute RPM, histogram the dip spacing. The authors' code may already do this; the text doesn't say.
 
@@ -402,7 +390,7 @@ High sustained thrust or a throttle-up makes the filter trust the measurements m
 
 #### Reported results
 
-FRED test split, with ground-truth boxes as measurements:
+On the test split of the FRED dataset, with ground-truth boxes as measurements:
 
 | Method | ADE 0.4 s | ADE 0.8 s | FDE 0.4 s | FDE 0.8 s |
 |---|---|---|---|---|
@@ -410,23 +398,23 @@ FRED test split, with ground-truth boxes as measurements:
 | Kalman filter (fixed $Q$) | 16.40 | 37.08 | 32.80 | 81.54 |
 | **Kalman + RPM** | **15.35** | **34.85** | **31.16** | **77.76** |
 
-Errors are in pixels. All three classical methods beat every deep-learning baseline from the FRED paper (LSTM, Transformer, CNN + Transformer, with RGB and/or events) by a wide margin.
+Errors are in pixels. All three classical methods beat every deep-learning baseline from the dataset paper (LSTM, Transformer, CNN + Transformer, with RGB and/or events) by a wide margin.
 
 #### Caveats
 
-- **No detector in the loop.** The filter is fed ground-truth box centres and velocities differenced from ground truth, so this isolates forecasting from detection error. With a real detector, the gap might widen or shrink.
+- **No detector in the loop.** The filter is fed ground-truth box centers and velocities differenced from ground truth, so this isolates forecasting from detection error. With a real detector, the gap might widen or shrink.
 - **The gains are modest:** 1–2 px of ADE at 0.4 s and 2–4 px at 0.8 s, and the paper doesn't report how consistent they are across sequences.
   <!-- DEMO (not built yet): ADE/FDE per sequence, to check how consistent the gains are. -->
 
 - **One RPM for the whole drone** throws away the left/right asymmetries that, in EventPro, encode *which way* it's about to go. The authors list per-rotor RPM as future work.
 - **What the interval measures.** As shown under "Measuring the RPM", the OFF → ON interval is the dip width, not the period. The filter only uses normalized $r$ and $\dot r$, so a consistent scale factor matters less there, but absolute RPM values need the dip spacing.
-- **The deep-learning baselines are odd at the source.** In those rows ADE is *larger* than FDE (e.g. LSTM 171.9 vs 53.04), the reverse of the classical rows. An average error larger than the final error is unusual for a forecast whose error grows with the horizon. The numbers are copied correctly: they match the centre-point columns of the FRED paper's [Table 4](https://arxiv.org/abs/2506.05163), so the oddity is in FRED itself. FRED's bounding-box ADE/FDE columns don't show it (LSTM 82.73 / 90.34 at 0.4 s).
+- **Treat the deep-learning baselines with care.** Their ADE is *larger* than their FDE (e.g. LSTM 171.9 vs 53.04), which is unusual when error grows with the horizon. The numbers are copied faithfully from the [dataset paper](https://arxiv.org/abs/2506.05163), so the oddity is in the source.
 
 <!-- FIG: figures/ade_fde_boxplots.png + VIDEO: media/forecast_overlay.mp4 (Demo 4): past / GT / forecast on RGB and event frames. -->
 
 ### 4.3 Far: EventRadar
 
-At a kilometre or more, the whole drone is a handful of pixels, and a long lens gives a narrow field of view. To watch a useful slice of sky the camera has to *scan*. That creates a new problem before the propeller signal even enters the picture.
+At a kilometer or more, the whole drone is a handful of pixels, and a long lens gives a narrow field of view. To watch a useful slice of sky the camera has to *scan*. That creates a new problem before the propeller signal even enters the picture.
 
 #### Why moving the camera floods the sensor
 
@@ -461,7 +449,7 @@ $$
 Here $K$ is the camera intrinsics matrix and $f_{\text{dist}}$ the lens-distortion model, so the first step turns each pixel into a unit viewing ray. The time-aligned camera-to-world rotation $R_t$ then turns that ray into a fixed *bearing*: azimuth $\lambda$ and elevation $\varphi$. Events are accumulated into a bearing-indexed angular memory. For each angular cell, SAGE tracks a **persistence ratio**: the fraction of recent short time bins in which that cell produced events.
 
 - A swept building edge or horizon fires *every time* the scan passes, from the *same* bearing, so its persistence is high.
-- A drone traces a continuous path *through* neighbouring bearings and stays at any one of them only briefly. It's spatially continuous but temporally transient.
+- A drone traces a continuous path *through* neighboring bearings and stays at any one of them only briefly. It's spatially continuous but temporally transient.
 
 Low-persistence, spatially coherent clusters become candidates $\mathcal{C}_t = \{(\Omega_m, \lambda_m, \varphi_m, b_m, t_m)\}$: an image region $\Omega_m$, its bearing, a box $b_m$ and a timestamp. SAGE doesn't decide whether a candidate is a drone; it decides what's worth checking.
 
@@ -509,7 +497,7 @@ On 700–1500 m recordings (DJI M30T and Mavic 3 Pro targets, IMX636 behind a lo
 #### Caveats
 
 - **The two modules do different jobs.** In the default pipeline, boxes come from SAGE's proposals and the harmonic score *verifies* them; it isn't used to generate them. So the detection metrics measure the scene-memory proposals as much as the propeller cue.
-- **Gimbal pose is required.** SAGE needs a known camera rotation; FRED's camera is static. With a static camera, $R_t = I$ and SAGE reduces to a background-persistence map, which is still useful against static clutter and flicker.
+- **Gimbal pose is required.** SAGE needs a known camera rotation. With a static camera, $R_t = I$ and SAGE reduces to a background-persistence map, which is still useful against static clutter and flicker.
   <!-- DEMO (not built yet): SAGE with R_t = I on FRED; long range emulated by pooling FRED pixels. -->
 
 - **Weak labels come from the same frequency analysis.** The training labels are derived from it, so some circularity between labels and verifier is hard to rule out.
@@ -524,7 +512,7 @@ The three papers share one physical fact and differ mainly in how much of it the
 
 The rotor frequency $f_{\text{bp}}$ doesn't depend on range. What range removes is the *spatial support* behind it (the rotor covers $\propto 1/R^2$ pixels) and then the *per-pixel contrast* (once a blade is smaller than a pixel, $\Delta L \approx \ln(1 + a\,c)$ approaches the threshold). What decides which method works is therefore the number of pixels on the rotor, not the distance itself. Each method uses exactly as much structure as those pixels still provide:
 
-- **Near: EventPro uses the geometry.** With blades resolved, events trace blade edges, and a rotational warp can find each propeller's $\omega_i$ to a fraction of a percent. Separate rotors mean separate $\omega_i^2$, and through the mixing relations, thrust and torques. That's enough to *name the manoeuvre*. Shrink the drone to FRED-like sizes (tens of pixels) and the warp has no blade edges to sharpen.
+- **Near: EventPro uses the geometry.** With blades resolved, events trace blade edges, and a rotational warp can find each propeller's $\omega_i$ to a fraction of a percent. Separate rotors mean separate $\omega_i^2$, and through the mixing relations, thrust and torques. That's enough to *name the maneuver*. Shrink the drone to a few tens of pixels and the warp has no blade edges to sharpen.
 - **Mid: the rotation-informed KF uses the period.** Blades blur into a few blinking pixels per rotor, but every such pixel still repeats with the blade-pass period. A histogram over all rotor pixels recovers one robust number, and a Kalman filter can use one number well: it sets how much acceleration to expect. You lose per-rotor asymmetry, so the frequency tells you *how lively* the drone is, not *which way* it's going.
 - **Far: EventRadar uses the spectrum.** Below a few pixels, even individual pixels fire unreliably. The only way to recover the signal is to pool *everything*: all pixels in the region into one count series, and all harmonics into one comb. That's enough to answer "is this a propeller?" and to estimate its frequency, which is what a detector needs. The hard part moves to the *spatial* side: finding the region at all, while the scanning camera floods the sensor with background events.
 
@@ -533,7 +521,7 @@ The rotor frequency $f_{\text{bp}}$ doesn't depend on range. What range removes 
 Ordered by range (equivalently, by shrinking size on the sensor), the papers also line up as stages of one system:
 
 1. **EventRadar** sweeps the sky, proposes bearings from scene-anchored persistence and confirms them by their harmonics.
-2. Once a target is confirmed, the system stops scanning. A **rotation-informed tracker** then follows it, with RPM telling the filter when to expect manoeuvres.
+2. Once a target is confirmed, the system stops scanning. A **rotation-informed tracker** then follows it, with RPM telling the filter when to expect maneuvers.
 3. As it closes, **EventPro-style** per-rotor speeds reveal the commands being flown, which is a direct read on intent.
 
 The interesting failure points are the handoffs. EventRadar's gimbal motion is exactly what the static-camera tracker assumes away. The mid-range period histogram can't yet separate rotors. And EventPro's state estimator relied on the drone's own GPS, which a hostile drone won't share. None of the three papers bridges these handoffs.
@@ -544,7 +532,7 @@ The interesting failure points are the handoffs. EventRadar's gimbal motion is e
 - **Insects.** Insect wingbeats overlap the propeller band.
 - **Evaluation.** Each paper evaluates on one dataset, and two of the three datasets are private.
 
-Better learned priors aren't the obvious next step either: in the FRED results, every deep-learning forecaster lost to *linear extrapolation*. A benchmark spanning near to far, with per-rotor ground truth, would test all three ideas, and their handoffs, on the same data.
+Better learned priors aren't the obvious next step either: in the rotation-informed KF's benchmark, every deep-learning forecaster lost to *linear extrapolation*. A benchmark spanning near to far, with per-rotor ground truth, would test all three ideas, and their handoffs, on the same data.
 
 <!-- FIG: figures/ladder.svg (Demo 6): x = range, y = information extracted from rotation (periodic? → RPM → per-rotor ω → command). -->
 
@@ -552,8 +540,8 @@ Better learned priors aren't the obvious next step either: in the FRED results, 
 
 - **The propeller is the signature.** Multirotors spin their props at hundreds of hertz, far above what a 30 fps camera can represent, and an event camera resolves that flicker directly.
 - **Range changes what you can extract, not the frequency itself.** As the drone shrinks on the sensor, the methods move from per-rotor geometry (EventPro) to one period per drone (the rotation-informed KF) to a pooled harmonic spectrum (EventRadar).
-- **Rotor speed is an early readout of force.** The rotors change speed before the position does. That makes rotor speed useful as a manoeuvre classifier and as a cue for how much a tracker should trust its motion model.
-- **It works on real footage.** On a single FRED sequence, the blade-pass peaks, the per-rotor speeds and the yaw and climb patterns all show up in the events, without any learning.
+- **Rotor speed is an early readout of force.** The rotors change speed before the position does. That makes rotor speed useful as a maneuver classifier and as a cue for how much a tracker should trust its motion model.
+- **It works on real footage.** On a single real recording, the blade-pass peaks, the per-rotor speeds and the yaw and climb patterns all show up in the events, without any learning.
 - **The gaps are the handoffs and the data.** No paper bridges scanning to tracking or works without cooperative GPS, and no public benchmark spans near to far with per-rotor ground truth.
 
 ## Appendix: Reproducing the figures and videos
@@ -561,6 +549,9 @@ Better learned priors aren't the obvious next step either: in the FRED results, 
 <!-- Nothing in this post runs in the browser. Every video and figure was rendered offline from FRED. -->
 
 Nothing in this post runs in the browser. Every figure was rendered offline by the scripts in [`demos/`](https://github.com/DryToaster/state-estimation-blog/tree/main/demos), and each PNG has a JSON sidecar recording the exact command that produced it.
+
+<details>
+<summary><strong>Show environment, data and commands</strong> (click to expand)</summary>
 
 ### Environment
 
@@ -572,11 +563,7 @@ cd demos
 
 ### Data
 
-The demos read the [Hugging Face release of FRED](https://arxiv.org/abs/2506.05163), by default from `~/data/sata/FRED/FRED_hf` (override with `FRED_ROOT`). Each sequence has the event stream, the RGB frames and `coordinates.txt` with the box annotations (`t: x1, y1, x2, y2, id, model`).
-
-### Reading FRED's raw events
-
-The events are Prophesee HDF5 files (`CD/events`: x, y, p, t in µs) compressed with Prophesee's ECF codec. h5py can only read them with the ECF plugin: build [hdf5_ecf](https://github.com/prophesee-ai/hdf5_ecf) (or OpenEB) and set `HDF5_PLUGIN_PATH` to its `hdf5/plugin` directory. The plugin fails on HDF5 2.x, which is why the environment pins HDF5 1.14. In this release the events are already on the same clock as the annotations. `demos/fredkit/dataset.py` wraps all of this: `Sequence("188").events(t0, t1)` returns the events in a time window, and `boxes_at(t)` returns the annotated boxes at a given time.
+The figures use the [Hugging Face release of FRED](https://arxiv.org/abs/2506.05163) (path set by `FRED_ROOT`). Its events are HDF5 files compressed with Prophesee's ECF codec, so h5py needs the [hdf5_ecf](https://github.com/prophesee-ai/hdf5_ecf) plugin on `HDF5_PLUGIN_PATH`; the plugin breaks on HDF5 2.x, hence the 1.14 pin. `demos/fredkit/dataset.py` wraps the reading: `Sequence("188").events(t0, t1)` and `boxes_at(t)`.
 
 ### One row per output
 
@@ -587,6 +574,8 @@ The events are Prophesee HDF5 files (`CD/events`: x, y, p, t in µs) compressed 
 | `rotor_spectrum_188.png` | `fig_rotor_spectrum.py` | `python fig_rotor_spectrum.py --seq 188 --t 40.8 --window-ms 200` | ~21 s |
 | `rotor_speeds_188.png` | `fig_rotor_speeds.py` | `python fig_rotor_speeds.py --seq 188 --t0 30 --t1 50 --note "35.3:diagonal pairs swap" --note "37.1:all four up" --note "40.4:pairs swap back"` | slower on the first run, then cached |
 | `rotor_clock_188.png` | `fig_rotor_clock.py` | `python fig_rotor_clock.py --seq 188 --t 40.8 --window-ms 100` | ~17 s |
+
+</details>
 
 ## References
 

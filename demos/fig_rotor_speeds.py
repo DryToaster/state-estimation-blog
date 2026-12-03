@@ -23,7 +23,7 @@ from fig_rotor_spectrum import stabilized, onsets, BIN_US
 
 fs.apply()
 QUADS = ["TL", "TR", "BL", "BR"]
-# diagonal pairs share a colour (they spin the same direction on a quad); solid/dashed separate members
+# diagonal pairs share a color (they spin the same direction on a quad); solid/dashed separate members
 STYLE = {"TL": (fs.BLUE, "-"), "BR": (fs.BLUE, (0, (4, 2))), "TR": (fs.ORANGE, "-"), "BL": (fs.ORANGE, (0, (4, 2)))}
 
 
@@ -115,7 +115,7 @@ def main():
         b.axvline(x, color=fs.INK_2, lw=0.8, ls=(0, (1, 2)), zorder=0)
     b.set_xlim(ts[0], ts[-1])
     fig.text(0.0, -0.04, f"FRED seq {seq.id} ({seq.models.get(1, '')}). {args.window_ms:g} ms windows every {args.step_ms:g} ms; "
-             "same colour = diagonal pair (same spin direction on a quad).",
+             "same color = diagonal pair (same spin direction on a quad).",
              color=fs.INK_2, fontsize=9)
     out = fs.save(fig, f"rotor_speeds_{seq.id}", script="demos/fig_rotor_speeds.py",
                   command=f"python fig_rotor_speeds.py --seq {seq.id} --t0 {args.t0:g} --t1 {args.t1:g}",

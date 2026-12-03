@@ -25,7 +25,7 @@ BIN_US = 100  # 0.1 ms -> 10 kHz sampling, Nyquist 5 kHz
 
 
 def stabilized(seq, t0, t1):
-    """Events in [t0, t1) with x, y shifted so the drone's box centre stays where it is at t1."""
+    """Events in [t0, t1) with x, y shifted so the drone's box center stays where it is at t1."""
     ev = seq.events(t0, t1)
     b = seq.boxes
     b = b[np.r_[True, np.diff(b[:, 0]) > 0]]  # first box per timestamp (single-drone sequence)
