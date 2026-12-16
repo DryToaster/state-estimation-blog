@@ -250,7 +250,7 @@ So as range grows, the propeller signal doesn't change *frequency*. It loses *sp
 
 1. *Filter and segment.* Events in a short window are binned into coarse spatial cells (e.g. 5 × 5 px). Two maps are built: event count and fraction of ON events. A spinning blade produces many events with roughly balanced polarity. Background noise is sparse and tends to be one-sided. Cells failing either test are discarded. The surviving events are clustered with K-means, with $K$ equal to the number of propellers. The cluster centroids give the rotor centers.
 
-2. *Contrast maximization with a rotational warp.* Put the origin at a rotor center. If the propeller spins at angular velocity $\omega$, an event at $(\mathbf{x}_k, t_k)$ was produced by a blade edge that, at a reference time $t_{\text{ref}}$, sat at
+2. *Contrast maximization with a rotational warp.* Put the origin at a rotor center, which is the K-means centroid of that propeller's events from step 1. If the propeller spins at angular velocity $\omega$, an event at $(\mathbf{x}_k, t_k)$ was produced by a blade edge that, at a reference time $t_{\text{ref}}$, sat at
 
    $$
    \mathbf{x}'_k \;=\; \mathbf{R}\!\left(-\,\omega\,(t_k - t_{\text{ref}})\right)\mathbf{x}_k,
@@ -258,11 +258,15 @@ So as range grows, the propeller signal doesn't change *frequency*. It loses *sp
    \mathbf{R}(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}.
    $$
 
+   This is a plain rotation in the image plane. EventPro doesn't model perspective: viewed at an angle, the rotor disc projects to an ellipse, and the blade's apparent angular speed is no longer uniform around the circle. The warp then can't line every event up exactly. That is one reason the paper's accuracy drops beyond a ~40° view angle (see Caveats).
+
    Undo the rotation for every event and build an image of where the warped events land, $H(\mathbf{x};\omega) = \sum_k \delta(\mathbf{x} - \mathbf{x}'_k)$. With the correct $\omega$, all the events from a blade pile up on a sharp image of that blade. With the wrong $\omega$ they spread out into a smeared disc. EventPro scores the warped image $h_{ij}$ with two rewards:
 
    $$
    R(\omega) \;=\; \underbrace{\sum_{i,j} e^{\,h_{ij}}}_{\text{accumulation}} \;+\; \underbrace{\sum_{i,j} \frac{1}{e^{\,h_{ij}} - 1 + \epsilon}}_{\text{sparsity}} .
    $$
+
+   Here $\epsilon$ is a small positive constant. It keeps the sparsity term finite for empty pixels, where $h_{ij} = 0$ would otherwise make the denominator zero.
 
    The accumulation term rewards tall piles. The sparsity term is dominated by the empty pixels (each contributes $\approx 1/\epsilon$), so in effect it counts empty pixels and rewards a compact image. That's what separates the correct $\omega$ from nearly-correct values that pile up almost as well. Because the search is one-dimensional, Brent's method finds the maximum quickly.
 
