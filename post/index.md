@@ -67,7 +67,7 @@ The real-data figures come from one recording of a small quadcopter in **FRED**,
 
 ## 1. The quick on EBS
 
-Supposing you take my word that passive visual sensing is the ideal modality for drone detection and tracking, I’ll now introduce you to a sensor class that you probably didn’t think about when I first posed the problem: event-based vision sensors (EBS), also known as neuromorphic cameras. In my opinion that second name is a terrible misnomer. "Neuromorphic" suggests the camera computes something brain-like. In fact each pixel is a fixed analog circuit that reports when its brightness changes, as the next subsection shows. The only resemblance to biology is a loose analogy with the retina's change-sensitive cells, plus the fact that its output, a sparse stream of asynchronous "spikes", happens to suit spiking neural networks.
+Supposing you take my word that passive visual sensing is the ideal modality for drone detection and tracking, I’ll now introduce you to a sensor class that you probably didn’t think about when I first posed the problem: event-based vision sensors (EBS), also known as neuromorphic camera (a terrible misnomer in my opinion, since nobody knows how the brain works).
 
 Before getting into how it works, compare what each kind of camera records. Below is the same moment seen by both. Try to find the drone in the RGB frame on the left, then look at the events on the right.
 
